@@ -1,6 +1,7 @@
 //! Windows and monitors: which window each player plays in, opening and placing them (a
 //! monitor's over its menu bar), closing them, the views' layout and the windows' titles.
 use super::*;
+use crate::game::WINDOW_TITLE;
 use horizon_client::split_layout::Placement;
 use winit::window::Window;
 
@@ -473,9 +474,9 @@ impl<'a> Split<'a> {
             n => format!(" - {}", window_name(n)),
         };
         if self.players() > 1 && !who.is_empty() {
-            format!("Horizon{name} · {}", who.join(", "))
+            format!("{WINDOW_TITLE}{name} · {}", who.join(", "))
         } else {
-            format!("Horizon{name}")
+            format!("{WINDOW_TITLE}{name}")
         }
     }
 
@@ -540,7 +541,7 @@ impl<'a> Split<'a> {
                 // Its own title for a moment: `above_menu_bar` finds it by it.
                 Some((at, size)) => {
                     let attributes = attributes
-                        .with_title(format!("Horizon {key}"))
+                        .with_title(format!("{WINDOW_TITLE} {key}"))
                         .with_decorations(false)
                         .with_position(at)
                         .with_inner_size(size);
@@ -568,13 +569,14 @@ impl<'a> Split<'a> {
                             }
                         }
                     }
-                    .with_title("Horizon")
+                    .with_title(WINDOW_TITLE)
                 }
             };
             let made = event_loop
                 .create_window(attributes)
                 .map_err(Into::into)
                 .and_then(|w| {
+                    self.host.apply_mod_window_icon(&w);
                     let w = Arc::new(w);
                     // The new surface configures itself on the players' device, and that
                     // wait breaks on a frame submitted meanwhile: drain every queue first.
@@ -588,7 +590,7 @@ impl<'a> Split<'a> {
                 let _ = window.request_inner_size(size);
                 window.set_outer_position(at);
                 #[cfg(target_os = "macos")]
-                above_menu_bar(&format!("Horizon {key}"));
+                above_menu_bar(&format!("{WINDOW_TITLE} {key}"));
             }
             match made {
                 Ok((window, compositor)) => {

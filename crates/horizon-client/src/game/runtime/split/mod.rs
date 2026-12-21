@@ -445,6 +445,7 @@ impl<'a> Split<'a> {
         let window = main.window.clone();
         window.set_visible(windows::window_shown(true, self.offscreen));
         self.window1_shown = true;
+        window.set_title(super::WINDOW_TITLE);
         self.host.window = Some(window.clone());
         let old = self.host.renderer.take().ok_or("no renderer")?;
         old.take_back(main.compositor);

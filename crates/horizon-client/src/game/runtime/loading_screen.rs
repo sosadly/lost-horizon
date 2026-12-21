@@ -119,8 +119,9 @@ impl Loading {
             .map_or([1280, 720], |o| o.window_size)
             .map(f64::from);
         self.fullscreen = horizon_client::window::FullscreenState::new(fullscreen);
-        let attributes =
-            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
+        let attributes = horizon_client::window::with_icon(
+            Window::default_attributes().with_title(WINDOW_TITLE),
+        );
         // Wayland names the window by its app id, which the horizon.desktop entry matches.
         #[cfg(target_os = "linux")]
         let attributes = winit::platform::wayland::WindowAttributesExtWayland::with_name(
@@ -450,6 +451,7 @@ impl Loading {
         game.renderer = Some(renderer);
         game.apply_first_launch_preset();
         game.resize_state = Some(game.resize_state_of(window.inner_size()));
+        game.apply_mod_window_icon(&window);
         game.window = Some(window);
         game.world_renderer_ready = true;
         game.fullscreen = self.fullscreen;

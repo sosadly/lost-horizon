@@ -217,6 +217,8 @@ use {
     },
 };
 
+const WINDOW_TITLE: &str = "LOST HORIZON";
+
 /// A frame's finished meshes up to this many upload at once, unqueued.
 const AUTO_UPLOADS_AT_ONCE: usize = 8;
 #[cfg(test)]
@@ -1331,6 +1333,7 @@ struct Game<'a> {
     screen: Screen,
     screen_state: screen_build::ScreenState,
     window: Option<Arc<Window>>,
+    mod_window_icon: Option<winit::window::Icon>,
     /// What `window_resize` last reported: the physical size and the GUI settings behind the scaled size.
     resize_state: Option<ResizeState>,
     renderer: Option<Renderer>,
@@ -11792,6 +11795,7 @@ impl<'a> Game<'a> {
             screen: Screen::Playing,
             screen_state: screen_build::ScreenState::default(),
             window: None,
+            mod_window_icon: None,
             resize_state: None,
             renderer: None,
             last_device_recovery: None,

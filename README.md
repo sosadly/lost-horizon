@@ -1,3 +1,20 @@
+# LOST HORIZON
+
+This public fork of [Horizon](https://github.com/horizon-rust/horizon/tree/c666da0ce8ba97d5542e9d321d40f9df10455e29) contains the Rust engine, client and dedicated server for Minecraft Java Edition 26.3. It is independent of the upstream Horizon team. The links and downloads in the original README below refer to upstream.
+
+**Changes on 2026-12-21** — The client uses the LOST HORIZON window title and retains a mod's decoded icon across client setup, window creation and splitscreen. The server and mod API use the same upstream revision. No game assets or private mods are required to build the fork.
+
+Build both executables with Rust 1.99.1 from this directory. The server supervisor uses the client executable as its headless engine. See [hosting](docs/hosting.md) for directory setup, EULA and resource preparation.
+
+```sh
+cargo build --locked --profile fast -p horizon-game -p horizon-server --bins
+```
+
+The upstream [LGPL](LICENSE), [GPL](LICENSES/GPL-3.0.txt), [earlier MIT terms](LICENSES/MIT.txt) and [third-party notices](THIRD_PARTY_NOTICES.md) are retained. The changes in this fork are licensed under LGPL-3.0-or-later.
+
+---
+
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/title-dark.png">
