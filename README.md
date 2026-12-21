@@ -4,10 +4,10 @@ This public fork of [Horizon](https://github.com/horizon-rust/horizon/tree/c666d
 
 **Changes on 2026-12-21** — The client uses the LOST HORIZON window title and retains a mod's decoded icon across client setup, window creation and splitscreen. The server and mod API use the same upstream revision. No game assets or private mods are required to build the fork.
 
-Build both executables with Rust 1.99.1 from this directory. The server supervisor uses the client executable as its headless engine. See [hosting](docs/hosting.md) for directory setup, EULA and resource preparation.
+Build both executables with Rust 1.99.1 from this directory. Use the upstream `horizon-official` target so existing worlds keep their built-in `horizon_inventory` component. The binary in this fork is an independent build. Place that executable under the name `horizon-client` beside `horizon-server`, keeping the platform extension. The supervisor runs it headlessly. See [hosting](docs/hosting.md) for directory setup, EULA and resource preparation.
 
 ```sh
-cargo build --locked --profile fast -p horizon-game -p horizon-server --bins
+cargo build --locked --profile fast -p horizon-official -p horizon-server --bins
 ```
 
 The upstream [LGPL](LICENSE), [GPL](LICENSES/GPL-3.0.txt), [earlier MIT terms](LICENSES/MIT.txt) and [third-party notices](THIRD_PARTY_NOTICES.md) are retained. The changes in this fork are licensed under LGPL-3.0-or-later.
