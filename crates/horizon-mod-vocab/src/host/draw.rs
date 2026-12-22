@@ -51,6 +51,26 @@ pub trait DrawClientHost {
     #[access(WorldOnly)]
     fn free_model(&mut self, id: &Identifier) -> Result<(), KeptModelError>;
     /// Side: client.
+    /// The game keeps `mesh` under `id`, owned by the calling mod, and answers a small handle that
+    /// [`BlockEntityDrawContext::skinned_mesh`] draws with a transform for each bone. Keeping the
+    /// same id again replaces the mesh and answers the same handle. The mesh lasts until
+    /// [`free_skinned_mesh`](Self::free_skinned_mesh) or the game's end, through resource reloads
+    /// and world changes: it holds no texture.
+    ///
+    /// Refused by name, with nothing kept, as [`SkinnedMeshError`] lists. A LOST HORIZON call:
+    /// an engine without it refuses a wasm mod that imports it when the mod loads.
+    #[access(WorldOnly)]
+    fn keep_skinned_mesh(
+        &mut self,
+        id: &Identifier,
+        mesh: &SkinnedMesh,
+    ) -> Result<KeptSkinnedMesh, SkinnedMeshError>;
+    /// Side: client.
+    /// Frees the calling mod's kept mesh `id`: draws by its handle draw nothing from now on.
+    /// Refused, with nothing changed: `NotOwned` or `Unknown`.
+    #[access(WorldOnly)]
+    fn free_skinned_mesh(&mut self, id: &Identifier) -> Result<(), SkinnedMeshError>;
+    /// Side: client.
     /// The local player's first-person arm appearance: `(sprite, slim)`.
     /// Pass `sprite` directly to [`BlockEntityDrawContext::model_part`]; use
     /// `minecraft:player_slim#main` when `slim` is true, `minecraft:player#main`
@@ -784,6 +804,23 @@ pub trait BlockEntityDrawContext {
         tint: u32,
     ) -> bool {
         unimplemented!("BlockEntityDrawContext::draw_kept_model")
+    }
+    /// Draws the kept mesh `mesh` (from [`DrawClientHost::keep_skinned_mesh`]) under `draw`'s
+    /// pose: every vertex moved by its bones (`bones`, one for each bone of the mesh, blended as
+    /// dual quaternions so a bent or twisted joint keeps its thickness), lit by its corners'
+    /// normals, textured from `texture`, a region of the atlas entity quads sample
+    /// ([`PlayerSkin::skin`], or `gui_sprite` of an atlas sprite). `look` picks the groups, the
+    /// tint and the hurt red. The glint, unlit, shade and light states apply as to
+    /// [`model_part`](Self::model_part). False, with nothing drawn, for an unknown handle, a
+    /// wrong number of bones, or a number that is not finite.
+    fn skinned_mesh(
+        &mut self,
+        mesh: KeptSkinnedMesh,
+        bones: &[BoneTransform],
+        texture: AtlasRegion,
+        look: SkinnedMeshLook,
+    ) -> bool {
+        unimplemented!("BlockEntityDrawContext::draw_skinned_mesh")
     }
     /// Draws `stack` as a still fluid filling `bounds` (`[x0, y0, z0, x1, y1, z1]` in blocks
     /// under `draw`'s pose), as a tank's contents: `minecraft:water`, `minecraft:lava`, or any

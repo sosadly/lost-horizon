@@ -355,7 +355,9 @@ impl Game<'_> {
         let Some(layers) = layers else {
             return Vec::new();
         };
-        let local = who.as_ref().is_some_and(|who| who.local);
+        // LOST HORIZON fork: a screen draws this window's player without `who`. Its model's id is
+        // 0 there, and `living_model_posed` is told the player's own id for it.
+        let local = who.as_ref().map_or(stock.in_gui && mob.id == 0, |who| who.local);
         let id = render_id(mob.id, local, self.own_entity_id());
         let parts = parts.as_ref();
         self.registered_layer_geometry(mob, id, &layers, parts, stock, partial, camera, light, out)

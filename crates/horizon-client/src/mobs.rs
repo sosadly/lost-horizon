@@ -88,6 +88,7 @@ pub mod path;
 mod path_bench_tests;
 pub mod phantom;
 pub mod piglin;
+pub mod player_animation;
 pub mod player_selection;
 pub use level_players::PlayerKey;
 pub mod polar_bear;

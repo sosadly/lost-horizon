@@ -333,6 +333,9 @@ pub fn fire_living_model_posed(
                 *poses.get(name) = pose.to_array();
             }
         }
+        for name in edit.skipped() {
+            poses.skip_draw(name);
+        }
     }
 }
 /// A vertex colour (RGBA8, red in the low byte) times a mod's tint `rgb` (`0xRRGGBB`), each

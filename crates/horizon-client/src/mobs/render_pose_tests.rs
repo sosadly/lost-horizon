@@ -620,3 +620,56 @@ fn living_model_posed_edits_and_resets_parts_refuses_bad_edits_and_skips_when_un
     );
     assert!(seen.nan_refused && seen.unknown_refused && seen.oob_refused);
 }
+
+/// `FrameModelPoseEdit::skip_draw`: the part's own faces go, those of the others and its pose stay.
+#[test]
+fn a_part_a_listener_skips_keeps_its_pose_and_loses_its_faces() {
+    struct Skip(&'static [&'static str]);
+    impl mod_api::Hooks for Skip {
+        fn subscribed(&self) -> &'static [Option<mod_api::HookId>] {
+            &[Some(mod_api::HookId::LivingModelPosed)]
+        }
+        fn living_model_posed(
+            &self,
+            _context: &dyn mod_api::LoopContext,
+            event: &mut mod_api::LivingModelPosedEvent<'_>,
+        ) {
+            for part in self.0 {
+                assert!(event.model.skip_draw(part));
+            }
+            assert!(!event.model.skip_draw("no_such_part"));
+            assert_eq!(event.model.is_modified(), !self.0.is_empty());
+        }
+    }
+    let (mob, data) = humanoid_zombie();
+    let ctx =
+        crate::test_resources::loop_context(horizon_world::native_load_context::LoopSide::Client);
+    let draw = |skipped: &'static [&'static str]| {
+        let mods = vec![mod_api::ModEntry::new("skip", Box::new(Skip(skipped)))];
+        mod_platform::testing::with_mods(mods.into(), || {
+            let _scope = ModelPosedScope::enter(ctx.clone(), None);
+            let (mut out, mut parts) = (Vec::new(), None);
+            render_with_hidden(
+                &mob,
+                0.5,
+                glam::DVec3::ZERO,
+                &|_: &str| Some([0.0, 0.0, 1.0, 1.0]),
+                0xf0f0,
+                &data,
+                &Default::default(),
+                &[],
+                Default::default(),
+                Some(&mut parts),
+                &mut out,
+            );
+            (out.len(), parts.expect("a humanoid"))
+        })
+    };
+    let (whole, posed) = draw(&[]);
+    let (less, same) = draw(&["right_arm"]);
+    assert!(0 < less && less < whole, "{less} of {whole} vertices");
+    assert_eq!(
+        same.get(mod_api::HumanoidPart::RightArm).unwrap().pose,
+        posed.get(mod_api::HumanoidPart::RightArm).unwrap().pose
+    );
+}

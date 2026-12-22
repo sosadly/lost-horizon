@@ -588,6 +588,16 @@ impl BlockEntityDrawContext for GameBlockEntityDrawContext<'_, '_> {
         self.game
             .native_draw_kept_model(&mut *self.surface, model, parts, sprite, tint)
     }
+    fn skinned_mesh(
+        &mut self,
+        mesh: KeptSkinnedMesh,
+        bones: &[BoneTransform],
+        texture: AtlasRegion,
+        look: SkinnedMeshLook,
+    ) -> bool {
+        self.game
+            .native_draw_skinned_mesh(&mut *self.surface, mesh, bones, texture, look)
+    }
     fn fluid_box(
         &mut self,
         stack: &FluidStack,

@@ -374,6 +374,43 @@ if let (Some(model), Some(tree)) = (BODY.get(), BODY_TREE.get()) {
   at each draw.
 - An engine without these calls refuses a wasm mod that imports them, whole, when it loads.
 
+## Skinned meshes (LOST HORIZON fork)
+
+A `ModelPart` bends only at the edges of its parts. A skinned mesh bends smoothly: each vertex
+lies on up to four bones, and a draw gives one transform a bone. Keep it once, then draw it by its
+handle:
+
+```rust,ignore
+// client_tick_post, once:
+let mesh = SkinnedMesh::new(bone_count, vertices, vec![body_quads, sleeve_quads]);
+let kept = host.keep_skinned_mesh(&Identifier::parse("mymod:body").unwrap(), &mesh)?;
+
+// In an entity layer, in the vanilla model's frame (y down, blocks):
+draw.model_frame();
+let bones: Vec<BoneTransform> = solve(entity); // one for each bone, from the rest pose
+let groups = if sleeves { 0b11 } else { 0b01 };
+draw.skinned_mesh(kept, &bones, skin.skin, SkinnedMeshLook::new(groups).hurt(red));
+```
+
+- A `BoneTransform` moves what lies on the bone from its rest place: a unit quaternion about the
+  mesh's origin, then a move in blocks. Bones blend as dual quaternions, so a twisted joint keeps
+  its thickness.
+- `SkinnedMeshLook::groups` shows group `n` by its bit `n`. Use groups for parts that come off and
+  for levels of detail.
+- The texture is an `AtlasRegion`: `player_skin(entity).skin`, a layer of `player_armor(entity)`, or
+  `gui_sprite`. The glint, light, shade and unlit states apply as to `model_part`.
+- To replace the vanilla body, call `event.model.skip_draw(part)` for its parts in
+  `living_model_posed`. Unlike a hidden part, a skipped one keeps its pose and its children, so a
+  held item stays in the hand, and it works in screens too, where `render_player_pre` does not run.
+- `host.hand_steady(partial)` is the pose that undoes the sway and the walking bob in `render_hand`.
+- `host.player_held(entity, hand)` gives the stack a shown player holds, with its components.
+- `host.player_animation(entity)` tells the swing, item use, held items and hidden skin layers of
+  any player shown.
+- Limits: `SKINNED_MESH_MAX_BONES` (128), `SKINNED_MESH_MAX_VERTICES` and `SKINNED_MESH_MAX_QUADS`
+  (32 768), `SKINNED_MESH_MAX_GROUPS` (64) a mesh; `SKINNED_MESH_MOD_MESHES` (256) meshes and
+  `SKINNED_MESH_MOD_QUADS` (262 144) quads a mod. A refusal is a `SkinnedMeshError`, with nothing
+  kept.
+
 ## A player's or humanoid's parts
 
 `render_living_post` and `render_player_post` get a humanoid's parts as vanilla posed them this frame (`parts`,

@@ -66,6 +66,7 @@ mod particle_stacks;
 // hidden: a module of game-side types; mods use their re-exports
 #[doc(hidden)]
 pub mod particles;
+pub(crate) mod player_animation;
 // hidden: a module of game-side types; mods use their re-exports
 #[doc(hidden)]
 pub mod player_chat;
@@ -81,6 +82,7 @@ pub(crate) mod screen_action;
 pub(crate) mod screen_slot_refusal;
 pub(crate) mod screenshot;
 pub(crate) mod skull_models;
+pub(crate) mod skinned_meshes;
 pub(crate) mod sound_effects;
 pub(crate) mod special_model_renderers;
 pub(crate) mod star_mesh;

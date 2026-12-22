@@ -368,6 +368,20 @@ impl Game<'_> {
         glam::Mat4::from_cols_array(&bob_matrix(&state, strength, self.settings.view_bobbing).m)
             * self.native_shake_matrix(partial)
     }
+    /// For a client mod (added by the LOST HORIZON fork): the pose that, in the hands' view space,
+    /// undoes their lag behind the view and the walking bob, row by row. What a hit does stays.
+    pub(in crate::game) fn hand_steady(&self, partial: f32) -> [f32; 12] {
+        let bob = BobState {
+            living: None,
+            player: Some((
+                self.avatar.backwards_interpolated_walk_distance(partial),
+                self.avatar.interpolated_bob(partial),
+            )),
+        };
+        let bob = bob_matrix(&bob, 0.0, self.settings.view_bobbing);
+        let sway = self.sway.rotation(partial, self.view.x_rot, self.view.y_rot);
+        steady(glam::Mat4::from_cols_array(&bob.m), sway)
+    }
     /// `AbstractClientPlayer.tick` and `aiStep` (`ClientAvatarState.tick`,
     /// `updateBob`), `rideTick`'s `resetBob` and `LocalPlayer.move`'s walked
     /// distance, after the player's movement this tick. `before` is the
@@ -437,6 +451,33 @@ impl Game<'_> {
         let draws =
             hud_overlays::spyglass(batch.width as i32, batch.height as i32, self.scope_scale);
         hud_layout::paint(batch, &self.gui.atlas, &draws);
+    }
+}
+
+/// What undoes `bob` over a turn of the hands by `sway` degrees about x, then y; three rows of four.
+fn steady(bob: glam::Mat4, sway: [f32; 2]) -> [f32; 12] {
+    let [x, y] = sway.map(f32::to_radians);
+    let moved = bob * glam::Mat4::from_rotation_x(x) * glam::Mat4::from_rotation_y(y);
+    let rows = moved.inverse().transpose().to_cols_array();
+    std::array::from_fn(|i| rows[i])
+}
+
+#[cfg(test)]
+mod steady_tests {
+    #[test]
+    fn steady_hands_stay_where_the_mod_puts_them() {
+        let bob = glam::Mat4::from_translation(glam::vec3(0.03, -0.05, 0.0))
+            * glam::Mat4::from_rotation_z(0.02);
+        let sway = [4.0, -7.0];
+        let rows = super::steady(bob, sway);
+        let at = glam::vec3(0.2, -0.3, -0.8);
+        let row = |i: usize| glam::vec3(rows[i], rows[i + 1], rows[i + 2]).dot(at) + rows[i + 3];
+        let still = glam::vec3(row(0), row(4), row(8));
+        let turned = glam::Mat4::from_rotation_x(sway[0].to_radians())
+            * glam::Mat4::from_rotation_y(sway[1].to_radians());
+        let drawn = (bob * turned).transform_point3(still);
+        assert!((drawn - at).length() < 1.0e-5, "{drawn}");
+        assert!((still - at).length() > 0.05);
     }
 }
 

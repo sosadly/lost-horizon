@@ -958,6 +958,61 @@ impl BlockEntityDraw {
         }
     }
 
+    /// A quad whose `corners` each have a place and a normal of their own, both under the pose, on
+    /// `region` (`[u0, v0, u1, v1]`) of the atlas: lit as `quad` lights its one normal, corner by
+    /// corner, so a rounded surface has no edges. `hurt` lays the hurt red over it.
+    pub(super) fn smooth_quad(
+        &mut self,
+        corners: [(Vec3, Vec3); 4],
+        uv: [[f32; 2]; 4],
+        region: [f32; 4],
+        tint: u32,
+        hurt: bool,
+    ) {
+        let pose = self.pose();
+        let at = corners.map(|(p, _)| pose.transform_point3(p));
+        if !super::draw_boundary::quad_allowed(
+            at.map(|p| p.to_array()),
+            uv,
+            self.vertices.len(),
+            super::draw_boundary::MAX_DRAW_VERTICES,
+        ) {
+            return;
+        }
+        let shader_lit = self.spinning() || self.shader_lit;
+        let light = if self.unlit {
+            horizon_client::mobs::render::FULL_BRIGHT
+        } else {
+            self.light
+        };
+        for ((p, uv), (_, normal)) in at.into_iter().zip(uv).zip(corners) {
+            let normal = pose.transform_vector3(normal).normalize_or(Vec3::Y);
+            let (color, normal) = if self.unlit {
+                (shaded(tint, 1.0), [0; 4])
+            } else if shader_lit {
+                let n = (normal * 127.0).round();
+                let w = if self.shade { 127 } else { 0 };
+                (shaded(tint, 1.0), [n.x as i8, n.y as i8, n.z as i8, w])
+            } else if !self.shade {
+                (shaded(tint, 1.0), [0; 4])
+            } else {
+                (shaded(tint, diffuse(normal, self.lights)), [0; 4])
+            };
+            self.vertices.push(Vertex {
+                pos: p.to_array(),
+                uv: [
+                    region[0] + (region[2] - region[0]) * uv[0],
+                    region[1] + (region[3] - region[1]) * uv[1],
+                ],
+                layer: horizon_client::overlay::living(0.0, hurt),
+                color,
+                light,
+                normal,
+                glint_uv: [0.0, 0.0],
+            });
+        }
+    }
+
     /// Draws a unit-UV quad sampling a live standalone dynamic GPU texture `handle` under `kind`.
     fn dynamic_textured_quad(
         &mut self,

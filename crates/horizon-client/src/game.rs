@@ -1907,6 +1907,9 @@ struct Game<'a> {
     /// Client mods' kept models (`native_kept_models`): `ModelPart` trees drawn by handle. They
     /// hold no texture, so they outlive resource reloads, renderers and worlds.
     kept_models: kept_models::KeptModels,
+    /// Client mods' skinned meshes (`native_skinned_meshes`), drawn by handle. Kept as
+    /// `kept_models` are.
+    skinned_meshes: skinned_meshes::SkinnedMeshes,
     name_tag_layouts: names::NameTagLayouts,
     text_displays: std::collections::HashMap<i32, text_displays::RemoteTextDisplay>,
     interactions: std::collections::HashMap<i32, interactions::RemoteInteraction>,
@@ -12085,6 +12088,7 @@ impl<'a> Game<'a> {
             dynamic_textures: Default::default(),
             dynamic_render_types: Default::default(),
             kept_models: Default::default(),
+            skinned_meshes: Default::default(),
             name_tag_layouts: Default::default(),
             text_displays: Default::default(),
             interactions: Default::default(),

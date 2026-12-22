@@ -318,6 +318,7 @@ struct FrameModelPartEntry {
     pose: crate::PartPose,
     initial_pose: crate::PartPose,
     edited: bool,
+    skip_draw: bool,
 }
 
 /// Editable per-part poses of a living model at the end of `setupAnim`, handed to
@@ -330,6 +331,7 @@ struct FrameModelPartEntry {
 /// bind pose (`ModelPart.resetPose`) via [`reset_pose`](Self::reset_pose) /
 /// [`reset_pose_by_name`](Self::reset_pose_by_name). Non-finite poses and unknown part names or
 /// out-of-range indices are refused and leave the part's pose unchanged.
+/// [`skip_draw`](Self::skip_draw) leaves a part's own faces out while its pose still counts.
 #[derive(Clone, Debug, Default, PartialEq, horizon_mod_api_macros::Wire)]
 #[non_exhaustive]
 pub struct FrameModelPoseEdit {
@@ -348,6 +350,7 @@ impl FrameModelPoseEdit {
                     pose,
                     initial_pose,
                     edited: false,
+                    skip_draw: false,
                 })
                 .collect(),
         }
@@ -439,9 +442,31 @@ impl FrameModelPoseEdit {
         self.index(name).is_some_and(|i| self.reset_pose(i))
     }
 
+    /// Leaves the own faces of the part named `name` out of this draw (`ModelPart.skipDraw`), in
+    /// the world and in a screen's preview alike. Its pose still carries its children and what the
+    /// game hangs on it (a held item, a worn block), so a mod can draw a body of its own in the
+    /// entity's place. A LOST HORIZON addition.
+    ///
+    /// Returns `false` if the model lacks `name`.
+    pub fn skip_draw(&mut self, name: &str) -> bool {
+        let Some(index) = self.index(name) else {
+            return false;
+        };
+        self.parts[index].skip_draw = true;
+        true
+    }
+
+    /// The names of the parts a listener left out with [`skip_draw`](Self::skip_draw).
+    pub fn skipped(&self) -> impl Iterator<Item = &str> + '_ {
+        self.parts
+            .iter()
+            .filter(|part| part.skip_draw)
+            .map(|part| part.name.as_str())
+    }
+
     /// Whether any part was edited by a listener.
     pub fn is_modified(&self) -> bool {
-        self.parts.iter().any(|part| part.edited)
+        self.parts.iter().any(|part| part.edited || part.skip_draw)
     }
 
     /// Every part's name and current pose in model order.

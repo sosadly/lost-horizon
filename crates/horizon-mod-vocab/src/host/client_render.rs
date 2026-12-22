@@ -228,6 +228,36 @@ pub trait ClientRenderClientHost {
     #[access(WorldOnly)]
     fn player_skin(&self, entity: EntityRef) -> Option<PlayerSkin>;
     /// Side: client.
+    /// For a client mod animating players itself: what the player `entity` does as this client's
+    /// model of it is posed (its swing, item use, held items and hidden skin layers), after its
+    /// last tick. It answers for this window's player and for others alike. None for an entity
+    /// that is not a player or a mannequin this client shows, and for a stale handle. A LOST
+    /// HORIZON call: an engine without it refuses a wasm mod that imports it when the mod loads.
+    #[access(WorldOnly)]
+    fn player_animation(&self, entity: EntityRef) -> Option<PlayerAnimation>;
+    /// Side: client.
+    /// For a client mod drawing players itself: the armour the player `entity` wears, each texture
+    /// in the order vanilla draws them, with dyes, trims and glint, less what a mod's
+    /// `render_worn_equipment` hid. Empty for one that wears none. None as
+    /// [`player_animation`](Self::player_animation). Ask each frame you draw: a texture's place
+    /// in the atlas holds for this frame. A LOST HORIZON call.
+    #[access(WorldOnly)]
+    fn player_armor(&self, entity: EntityRef) -> Option<Vec<PlayerArmorLayer>>;
+    /// Side: client.
+    /// For a client mod drawing players itself: the stack the player `entity` holds in `hand`, with
+    /// its component patch, as the server showed it to this client. It answers for this window's
+    /// player and for others alike. None for an empty hand, and as
+    /// [`player_animation`](Self::player_animation). A LOST HORIZON call.
+    #[access(WorldOnly)]
+    fn player_held(&self, entity: EntityRef, hand: Hand) -> Option<ItemStack>;
+    /// Side: client.
+    /// For a client mod that moves the first-person hands itself: the pose (three rows of four,
+    /// blocks) that undoes how the game moves them at `partial` of the tick, their lag behind the
+    /// view and the walking bob. Under it, a point drawn in `render_hand` stays where it is on
+    /// the screen; the tilt of a hit remains. A LOST HORIZON call.
+    #[access(WorldOnly)]
+    fn hand_steady(&self, partial: f32) -> [f32; 12];
+    /// Side: client.
     /// Published asset/data read: available in Setup, Reloading and World.
     /// Still-fluid appearance (stitched blocks-atlas sprite key, `0xAARRGGBB` tint, and block
     /// light level `0..=15`) resolved for `fluid`, matching [`BlockEntityDrawContext::fluid_box`].
