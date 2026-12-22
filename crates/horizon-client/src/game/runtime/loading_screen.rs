@@ -128,12 +128,14 @@ impl Loading {
             attributes, "horizon", "horizon",
         );
         // `--offscreen` renders into a texture: its window would only show white.
+        let visible = !self.options.as_ref().is_some_and(|o| o.offscreen);
+        let shows_after_icon = horizon_client::window::shows_after_icon(visible, fullscreen);
         let window_step = startup::step("window.create");
         let window = match event_loop.create_window(
             attributes
                 .with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]))
                 .with_fullscreen(fullscreen.then_some(winit::window::Fullscreen::Borderless(None)))
-                .with_visible(!self.options.as_ref().is_some_and(|o| o.offscreen)),
+                .with_visible(visible && !shows_after_icon),
         ) {
             Ok(w) => Arc::new(w),
             Err(e) => {
@@ -146,6 +148,10 @@ impl Loading {
         #[cfg(target_os = "windows")]
         if let Some(hwnd) = hwnd(&window) {
             horizon_threads::system_menu::suppress(hwnd);
+            horizon_threads::class_icon::copy_from_window(hwnd);
+        }
+        if shows_after_icon {
+            window.set_visible(true);
         }
         drop(window_step);
         // The renderer takes seconds to build and winit's window sits white

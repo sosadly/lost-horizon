@@ -634,12 +634,14 @@ impl ApplicationHandler for Game<'_> {
         let agent_started = self.options.control.is_some();
         self.unclaimed_window = agent_started && !self.options.offscreen;
         // `--offscreen` renders into a texture: its window would only show white.
+        let visible = !self.options.offscreen;
+        let shows_after_icon = horizon_client::window::shows_after_icon(visible, fullscreen);
         let window_step = startup::step("window.create");
         let window = match event_loop.create_window(
             attributes
                 .with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]))
                 .with_fullscreen(fullscreen.then_some(winit::window::Fullscreen::Borderless(None)))
-                .with_visible(!self.options.offscreen)
+                .with_visible(visible && !shows_after_icon)
                 .with_active(!agent_started),
         ) {
             Ok(w) => Arc::new(w),
@@ -653,8 +655,12 @@ impl ApplicationHandler for Game<'_> {
         #[cfg(target_os = "windows")]
         if let Some(hwnd) = hwnd(&window) {
             horizon_threads::system_menu::suppress(hwnd);
+            horizon_threads::class_icon::copy_from_window(hwnd);
         }
         self.apply_mod_window_icon(&window);
+        if shows_after_icon {
+            window.set_visible(true);
+        }
         drop(window_step);
         match self.new_renderer(window.clone()) {
             Ok(r) => {

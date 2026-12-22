@@ -107,11 +107,17 @@ impl ApplicationHandler for Missing {
         let attributes = horizon_client::window::with_icon(
             Window::default_attributes().with_title(WINDOW_TITLE),
         )
-        .with_inner_size(winit::dpi::LogicalSize::new(1040.0, 700.0));
+        .with_inner_size(winit::dpi::LogicalSize::new(1040.0, 700.0))
+        .with_visible(!horizon_client::window::shows_after_icon(true, false));
         let made = event_loop
             .create_window(attributes)
             .map_err(Into::into)
             .and_then(|window| {
+                #[cfg(target_os = "windows")]
+                if let Some(hwnd) = hwnd(&window) {
+                    horizon_threads::class_icon::copy_from_window(hwnd);
+                }
+                window.set_visible(true);
                 let window = Arc::new(window);
                 let renderer = loading_renderer(
                     window.clone(),

@@ -11433,6 +11433,8 @@ impl Game<'_> {
                                 "Horizon: first frame after {} ms",
                                 self.started.elapsed().as_millis()
                             );
+                            #[cfg(target_os = "windows")]
+                            self.refresh_taskbar_icon();
                         }
                         if self.title.is_some() {
                             self.perf.title_shown();

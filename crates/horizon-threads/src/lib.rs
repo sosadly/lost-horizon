@@ -9,6 +9,9 @@ pub mod allocator_stats;
 #[cfg(target_os = "windows")]
 pub mod boot_paint;
 pub mod callgrind;
+/// The taskbar shows the window's icon while the window's thread is busy starting the game.
+#[cfg(target_os = "windows")]
+pub mod class_icon;
 #[cfg(target_os = "macos")]
 pub mod file_acl;
 #[cfg(windows)]

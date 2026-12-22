@@ -728,6 +728,13 @@ pub fn with_icon(attributes: winit::window::WindowAttributes) -> winit::window::
     attributes
 }
 
+/// Whether to create a window hidden and show it once its class has its icon: the Windows taskbar
+/// reads that icon as the window shows (`horizon_threads::class_icon`). A fullscreen window keeps
+/// winit's order, which activates it while creating it.
+pub fn shows_after_icon(visible: bool, fullscreen: bool) -> bool {
+    cfg!(target_os = "windows") && visible && !fullscreen
+}
+
 /// The screen a window is on: its size in physical pixels, its refresh rate where the OS gives
 /// it, and its scale. For `horizon-ctl status` and the performance statistics' `system.display`.
 #[derive(Clone, Copy, Debug, PartialEq)]
