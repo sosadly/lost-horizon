@@ -393,6 +393,13 @@ fn a_project_inside_a_game_checkout_builds_against_it_and_a_pinned_one_does_not(
         &dependency("../game/crates/horizon-mod-api"),
     );
     assert_eq!(game_tree(&outside).unwrap(), None);
+    // Unless that checkout is named (`HORIZON_GAME_TREE`); naming another one changes nothing.
+    assert_eq!(
+        game_tree_or(&outside, Some(&game)).unwrap(),
+        Some(game.canonicalize().unwrap())
+    );
+    assert_eq!(game_tree_or(&outside, Some(&project)).unwrap(), None);
+    assert!(game_tree_or(&outside, Some(&dir.path().join("missing"))).is_err());
 }
 
 /// URL downloads in `sdk_fetch` go through `horizon_port_pack::net::agent`, so a configured proxy

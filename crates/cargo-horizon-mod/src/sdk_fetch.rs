@@ -297,7 +297,22 @@ pub(crate) fn prepared_sdk_with(trust: &Trust, project: &Path) -> Result<PinnedS
 /// dependency is a path to `crates/horizon-mod-api` of a game workspace the project itself lies in
 /// (the game's own wasm fixtures): such a project builds against that tree and fetches no SDK. A
 /// project whose dependency points anywhere else, its own `.horizon/sdk/` included, gets `None`.
+///
+/// LOST HORIZON fork: `HORIZON_GAME_TREE` names a checkout that a project outside it may build
+/// against too, so a private mod uses a fork's API without lying in the fork's public tree.
 pub(crate) fn game_tree(project: &Path) -> Result<Option<PathBuf>, String> {
+    let named = std::env::var_os("HORIZON_GAME_TREE").filter(|v| !v.is_empty());
+    game_tree_or(project, named.as_deref().map(Path::new))
+}
+
+/// [`game_tree`], with `named` the checkout a project may lie outside of.
+fn game_tree_or(project: &Path, named: Option<&Path>) -> Result<Option<PathBuf>, String> {
+    let named = named
+        .map(|tree| {
+            tree.canonicalize()
+                .map_err(|e| format!("HORIZON_GAME_TREE {}: {e}", tree.display()))
+        })
+        .transpose()?;
     let read = |path: &Path| -> Result<toml::Table, String> {
         fs::read_to_string(path)
             .map_err(|e| format!("{}: {e}", path.display()))?
@@ -323,7 +338,7 @@ pub(crate) fn game_tree(project: &Path) -> Result<Option<PathBuf>, String> {
         .ends_with("crates/horizon-mod-api")
         .then(|| dependency.parent().and_then(Path::parent))
         .flatten()
-        .filter(|root| project.starts_with(root))
+        .filter(|root| project.starts_with(root) || named.as_deref() == Some(*root))
     else {
         return Ok(None);
     };
