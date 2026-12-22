@@ -744,6 +744,22 @@ fn group_memory(manifests: &[(&str, &Manifest)], cap_mib: u32) -> Result<u32, Re
     }
 }
 
+/// The crates of the dependencies `group` declares and does without: optional ones that are not
+/// installed, and those of the other side.
+fn absent_crates<'a>(
+    group: impl Iterator<Item = &'a horizon_mod_package::Manifest> + Clone,
+) -> Vec<String> {
+    let mut absent: Vec<_> = group
+        .clone()
+        .flat_map(|manifest| manifest.dependencies.keys())
+        .filter(|id| !group.clone().any(|manifest| manifest.id == **id))
+        .map(|id| id.replace('-', "_"))
+        .collect();
+    absent.sort_unstable();
+    absent.dedup();
+    absent
+}
+
 fn load_with_cache(
     std_member: &[u8],
     packages: Vec<WasmPackage>,
@@ -786,7 +802,10 @@ fn load_with_cache(
             .map(|(&i, name)| (name.as_str(), &packages[i].manifest))
             .collect();
         let result = group_memory(&manifests, memory_cap_mib)
-            .and_then(|memory_mib| WasmMod::instantiate(&engine, memory_mib, &members, cache))
+            .and_then(|memory_mib| {
+                let absent = absent_crates(indices.iter().map(|&i| &packages[i].manifest));
+                WasmMod::instantiate_without(&engine, memory_mib, &members, &absent, cache)
+            })
             .and_then(|mods| {
                 if mods.len() != indices.len() {
                     return Err(Refusal::Runtime("missing mod boundary exports".into()));

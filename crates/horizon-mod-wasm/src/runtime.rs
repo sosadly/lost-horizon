@@ -1128,10 +1128,22 @@ impl WasmMod {
             drop(std::mem::take(&mut group.store.data_mut().cx.held));
         }
     }
+    /// [`Self::instantiate_without`] for a group whose every dependency is installed.
+    #[cfg(any(test, feature = "runtime-fixture"))]
     pub(crate) fn instantiate(
         engine: &Engine,
         memory_mib: u32,
         members: &[Member<'_>],
+        cache: Option<&crate::module_cache::ModuleCache>,
+    ) -> Result<Vec<Self>, Refusal> {
+        Self::instantiate_without(engine, memory_mib, members, &[], cache)
+    }
+
+    pub(crate) fn instantiate_without(
+        engine: &Engine,
+        memory_mib: u32,
+        members: &[Member<'_>],
+        absent: &[String],
         cache: Option<&crate::module_cache::ModuleCache>,
     ) -> Result<Vec<Self>, Refusal> {
         horizon_guest_stack::check_current().map_err(|error| Refusal::Runtime(error.into()))?;
@@ -1202,7 +1214,7 @@ impl WasmMod {
                 }
             }
         };
-        let mut group = Group::link_cached_with(store, members, cache, compiled, resolve)
+        let mut group = Group::link_cached_with(store, members, absent, cache, compiled, resolve)
             .map_err(|error| unlinked.take().unwrap_or_else(|| Refusal::from_link(error)))?;
         let _epoch_guard = epoch_guard;
         group.store.data_mut().memory = Some(group.memory);

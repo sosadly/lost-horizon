@@ -14,10 +14,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use wasmparser::{KnownCustom, Parser, Payload};
-use wasmtime::{
-    Engine, Extern, ExternType, Global, GlobalType, Instance, Memory, MemoryType, Module,
-    Mutability, RefType, Store, Table, TableType, Val, ValType,
-};
+use wasmtime::{Engine, Extern, ExternType, Func, Global, GlobalType, Instance, Memory, MemoryType, Module, Mutability, RefType, Store, Table, TableType, Val, ValType};
 
 const PAGE: u64 = 65536;
 /// The shadow stack the members share, below their data.
@@ -149,6 +146,34 @@ impl LinkError {
     }
 }
 
+/// Whether a mangled Rust `symbol` names something of `krate` (v0 writes a name after its length).
+fn is_of(symbol: &str, krate: &str) -> bool {
+    symbol.starts_with("_R") && symbol.contains(&format!("{}{krate}", krate.len()))
+}
+
+/// What stands for `symbol` of the crate `owner`, which is not installed: a function that traps,
+/// an empty table slot or a null address.
+fn nothing<T: 'static>(
+    store: &mut Store<T>,
+    module: &str,
+    symbol: &str,
+    owner: &str,
+    ty: ExternType,
+) -> Option<Extern> {
+    match (module, ty) {
+        ("env", ExternType::Func(ty)) => {
+            let why = format!("{symbol}: the mod {owner} is not installed");
+            Some(Extern::Func(Func::new(store, ty, move |_, _, _| {
+                Err(wasmtime::Error::msg(why.clone()))
+            })))
+        }
+        ("GOT.func" | "GOT.mem", ExternType::Global(ty)) => {
+            Global::new(store, ty, Val::I32(0)).ok().map(Extern::Global)
+        }
+        _ => None,
+    }
+}
+
 /// A linked group: its store, and each member's instance.
 pub struct Group<T: 'static = ()> {
     pub(crate) store: Store<T>,
@@ -170,14 +195,18 @@ impl<T: 'static> Group<T> {
         members: &[Member<'_>],
         host: impl FnMut(&mut Store<T>, &str, &str) -> Option<Extern>,
     ) -> Result<Self, LinkError> {
-        Self::link_cached_with(store, members, None, |_| {}, host)
+        Self::link_cached_with(store, members, &[], None, |_| {}, host)
     }
 
+    /// What a member imports from one of the `absent` crates, its optional dependencies that are
+    /// not installed, links to nothing: calling it traps. `if_installed!` keeps mods from it.
+    ///
     /// `compiled` runs once every member is compiled, before any import is resolved or any
     /// guest code runs.
     pub(crate) fn link_cached_with(
         mut store: Store<T>,
         members: &[Member<'_>],
+        absent: &[String],
         cache: Option<&crate::module_cache::ModuleCache>,
         compiled: impl FnOnce(&mut Store<T>),
         mut host: impl FnMut(&mut Store<T>, &str, &str) -> Option<Extern>,
@@ -268,6 +297,12 @@ impl<T: 'static> Group<T> {
                 };
                 let extern_ = if let Some(value) = host(&mut store, module, name) {
                     value
+                } else if !symbols.contains_key(name)
+                    && !own_exports.contains_key(name)
+                    && let Some(owner) = absent.iter().find(|krate| is_of(name, krate))
+                {
+                    nothing(&mut store, module, name, owner, import.ty())
+                        .ok_or_else(unresolved)?
                 } else {
                     match (module, name, import.ty()) {
                         ("env", "memory", _) => Extern::Memory(memory),
@@ -647,6 +682,54 @@ impl Layout {
             private_exports: private_exports.unwrap_or_default(),
             memory_base: 0,
             table_base: 0,
+        })
+    }
+}
+
+#[cfg(test)]
+mod absent_tests {
+    use super::*;
+
+    /// A mod with a call, a function pointer and a static of the crate `extra`.
+    const MOD: &str = r#"(module
+      (@custom "dylink.0" "\01\04\00\00\00\00")
+      (import "env" "_RNvC5extra3run" (func $extra (param i32) (result i32)))
+      (import "GOT.func" "_RNvC5extra4call" (global (mut i32)))
+      (import "GOT.mem" "_RNvC5extra4DATA" (global (mut i32)))
+      (func (export "alone") (result i32) (i32.const 7))
+      (func (export "together") (result i32) (call $extra (i32.const 1))))"#;
+
+    fn link(absent: &[&str]) -> Result<Group, LinkError> {
+        let module = wat::parse_str(MOD).unwrap();
+        let members = [Member {
+            name: "mod",
+            module: &module,
+        }];
+        let absent: Vec<_> = absent.iter().map(|krate| (*krate).to_owned()).collect();
+        let engine = crate::runtime::engine().unwrap();
+        let mut store = Store::new(&engine, ());
+        store.set_epoch_deadline(1 << 40);
+        Group::link_cached_with(store, &members, &absent, None, |_| {}, |_, _, _| None)
+    }
+
+    #[test]
+    fn a_mod_runs_without_its_optional_dependency_and_traps_only_where_it_calls_it() {
+        crate::test_stack::on_guest_stack(|| {
+            let mut group = link(&["extra"]).unwrap();
+            let mut out = [Val::I32(0)];
+            group.call("mod", "alone", &[], &mut out).unwrap();
+            assert_eq!(out[0].unwrap_i32(), 7);
+            let error = group.call("mod", "together", &[], &mut out).unwrap_err();
+            assert!(error.to_string().contains("extra"), "{error}");
+        })
+    }
+
+    #[test]
+    fn what_no_declared_dependency_has_still_refuses_the_mod() {
+        crate::test_stack::on_guest_stack(|| {
+            for absent in [&[][..], &["other"][..]] {
+                assert!(matches!(link(absent), Err(LinkError::Unresolved { .. })));
+            }
         })
     }
 }

@@ -379,6 +379,7 @@ fn group_linker_uses_cache_and_programmatic_linking_leaves_it_empty() {
             let mut group = Group::link_cached_with(
                 Store::new(&engine, ()),
                 &members,
+                &[],
                 Some(&cache),
                 |_| {},
                 |_, _, _| None,
